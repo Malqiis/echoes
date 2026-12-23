@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echoes of the Dorm</title>
+<style>
+  :root{--ink:#dfe8ff;--dim:#8fa0c4;--line:rgba(160,190,255,.18);--glass:rgba(12,18,34,.72);--accent:#8fb4ff;--warm:#ffc27a;--blood:#d0505f}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#04060c;color:var(--ink);font-family:"Inter","Segoe UI",system-ui,sans-serif}
+  canvas{display:block}
+  .glass{background:var(--glass);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 20px 60px rgba(0,0,0,.55)}
+  button,input,select{font:inherit;color:var(--ink)}
+  button{cursor:pointer;background:rgba(120,150,220,.1);border:1px solid var(--line);border-radius:10px;padding:10px 16px;transition:background .2s,border-color .2s}
+  button:hover:not(:disabled){background:rgba(120,150,220,.26);border-color:var(--accent)}
+  button:disabled{opacity:.35;cursor:default}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .hidden{display:none!important}
+  #vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.85) 100%);transition:box-shadow .4s;z-index:1}
+  #vignette.tense{box-shadow:inset 0 0 140px rgba(160,20,40,.55)}
+  #flash,#fade{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:30}
+  #flash{background:#c8d4ff;transition:opacity .5s}
+  #fade{background:#000;transition:opacity .7s}
+  #fade.on{opacity:1}
+  #intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:12vh;text-align:center;z-index:20;cursor:pointer}
+  #intro p{font-size:clamp(16px,2.6vw,24px);letter-spacing:.12em;text-shadow:0 2px 18px #000;min-height:2em}
+  #intro small{color:var(--dim);margin-top:18px}
+  #menu{position:fixed;inset:0;display:flex;align-items:center;padding-left:7vw;z-index:15;background:linear-gradient(90deg,rgba(3,5,12,.9),rgba(3,5,12,.1) 70%)}
+  #menu h1{font-size:clamp(34px,6vw,70px);font-weight:200;letter-spacing:.14em;line-height:1.05;margin-bottom:6px}
+  #menu p{color:var(--dim);margin-bottom:26px}
+  #menu nav{display:flex;flex-direction:column;gap:10px;width:260px}
+  #menu button{text-align:left;letter-spacing:.14em}
+  .overlay{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(2,3,8,.62);z-index:25}
+  .panel{width:min(520px,100%);max-height:92vh;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:12px}
+  .panel h2{font-weight:300;letter-spacing:.1em}
+  .panel p{line-height:1.6;font-size:15px}
+  .dim{color:var(--dim);font-size:13px!important}
+  .note{background:#d9cfb6;color:#2a2318;border-radius:4px;padding:20px;font-family:Georgia,serif;line-height:1.7;white-space:pre-line;transform:rotate(-.6deg)}
+  .row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .keys{display:grid;grid-template-columns:repeat(3,72px);gap:8px;justify-content:center}
+  .keys button{font-size:22px}
+  #code{font-size:34px;letter-spacing:.4em;text-align:center;min-height:44px}
+  .dots{display:grid;grid-template-columns:repeat(3,70px);gap:14px;justify-content:center;position:relative}
+  .dots button{width:70px;height:70px;border-radius:50%}
+  .dots button.on{background:var(--accent);color:#04060c}
+  select,input[type=text]{background:#0b1122;border:1px solid var(--line);border-radius:10px;padding:10px}
+  input[type=range]{width:200px;accent-color:var(--accent)}
+  .ev{display:flex;gap:8px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px}
+  .ev span{flex:1;font-size:14px}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+  #objective{position:absolute;top:14px;left:14px;padding:10px 16px;max-width:min(360px,70vw);font-size:14px}
+  #objective b{display:block;font-size:11px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase}
+  #cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.6)}
+  #cross.hot{width:18px;height:18px;margin:-9px;background:transparent;border:2px solid var(--warm)}
+  #prompt{position:absolute;left:50%;top:calc(50% + 26px);transform:translateX(-50%);padding:8px 14px;font-size:14px;white-space:nowrap}
+  #inv{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;padding:8px;pointer-events:auto}
+  .slot{width:62px;height:62px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;padding:0}
+  .slot small{font-size:9px;color:var(--dim)}
+  #tools{position:absolute;top:14px;right:14px;display:flex;gap:8px;pointer-events:auto}
+  #badge{display:inline-block;min-width:18px;border-radius:9px;background:var(--blood);font-size:11px;padding:1px 5px;margin-left:4px}
+  #sub{position:absolute;bottom:104px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(640px,90vw);text-align:center;font-style:italic;text-shadow:0 2px 10px #000,0 0 4px #000}
+  #phone{position:fixed;right:max(16px,4vw);top:50%;transform:translateY(-50%);width:min(340px,94vw);height:min(640px,92vh);border-radius:38px;padding:14px;z-index:24;display:flex;flex-direction:column;background:#070a14;border:3px solid #2a3354;box-shadow:0 30px 80px #000}
+  #phone header{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);padding:4px 10px}
+  #tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+  #tabs button.on{background:var(--accent);color:#04060c}
+  #screen{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
+  .msg{background:#1a2342;border-radius:16px 16px 16px 4px;padding:9px 13px;font-size:14px;max-width:88%}
+  .msg.me{align-self:flex-end;background:#2f4a8a;border-radius:16px 16px 4px 16px}
+  .msg small{display:block;color:var(--dim);font-size:10px}
+  @media (max-width:640px){#tools button span{display:none}.slot{width:50px;height:50px}#objective{top:62px}}
+</style>
+</head>
+<body>
+<div id="vignette"></div><div id="flash"></div><div id="fade"></div>
+
+<div id="intro"><p id="introText"></p><small>Click to skip · headphones recommended</small></div>
+
+<div id="menu" class="hidden"><div>
+  <h1>ECHOES<br>OF THE DORM</h1>
+  <p>He keeps texting. You can't find him.</p>
+  <nav>
+    <button id="playBtn">PLAY</button>
+    <button id="resumeBtn">RESUME</button>
+    <button data-open="music">CHANGE MUSIC / BGM</button>
+    <button data-open="controls">SETTINGS / CONTROLS</button>
+  </nav>
+</div></div>
+
+<div id="hud" class="hidden">
+  <div id="objective" class="glass"><b id="chapterName"></b><span id="goal"></span></div>
+  <div id="tools"><button id="phoneBtn">📱 <span>Phone (Tab)</span><i id="badge" class="hidden"></i></button><button id="torchBtn">🔦 <span>F</span></button><button id="pauseBtn">⏸</button></div>
+  <div id="cross"></div><div id="prompt" class="glass hidden"></div>
+  <div id="sub" aria-live="polite"></div>
+  <div id="inv" class="glass"></div>
+</div>
+
+<div id="phone" class="hidden">
+  <header><span>23:58</span><span>No signal · 9%</span></header>
+  <div id="tabs"><button data-tab="chat">Adam ❤</button><button data-tab="voice">Voice</button><button data-tab="evidence">Evidence</button></div>
+  <div id="screen"></div>
+  <button id="phoneClose">Put phone away</button>
+</div>
+
+<div id="modal" class="overlay hidden"><div class="panel glass" id="panel" role="dialog" aria-modal="true"></div></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/* =====================================================================
+   1. YOUR ASSETS
+   ===================================================================== */
+// TODO: AUDIO  put .mp3 / .wav paths here. null = built-in synthesized placeholder.
+const AUDIO_FILES = {
+  bgm: [null, null, null],      // e.g. 'audio/bgm_wind.mp3'
+  footstep: null,
+  jumpscare: null,
+  ring: null,
+  voice1: null, voice2: null, voice3: null,   // boyfriend voice notes
+};
+// TODO: GLTF MODEL  put .glb paths here. Models need a local server or the Electron wrapper.
+// Origin at bottom centre, 1 Blender unit = 1 metre.
+const MODELS = {
+  bed: null, desk: null, locker: null, fusebox: null, terminal: null,
+  shadow: null,   // the figure in the corridor and on the roof (about 1.8 tall)
+  watertank: null,
+};
+
+/* =====================================================================
+   2. STATE AND SAVE
+   ===================================================================== */
+const SAVE = 'echoes-dorm-save', PREFS = 'echoes-dorm-prefs';
+const fresh = () => ({ chapter:0, inv:[], flags:{}, chat:[], voice:[], evidence:[], trust:0, unread:0 });
+let S = fresh();
+const prefs = { track:0, volume:.7, muted:false, sens:1, shake:true, bright:1.7 };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS))); } catch {}
+const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch {} };
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch {} };
+const load = () => { try { const d = JSON.parse(localStorage.getItem(SAVE)); return d && typeof d.chapter === 'number' ? d : null; } catch { return null; } };
+
+/* =====================================================================
+   3. AUDIO  (Web Audio synth placeholders)
+   ===================================================================== */
+const Sound = {
+  ctx:null, out:null, nodes:[], timer:null, file:null,
+  init(){
+    if (!this.ctx){
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.out = this.ctx.createGain(); this.out.connect(this.ctx.destination);
+      const n = this.ctx.createBuffer(1, this.ctx.sampleRate*2, this.ctx.sampleRate), d = n.getChannelData(0);
+      for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+      this.noiseBuf = n; this.apply(); this.music();
+    }
+    this.ctx.resume();
+  },
+  level(){ return prefs.muted ? 0 : prefs.volume; },
+  apply(){ if (this.out) this.out.gain.value = this.level(); if (this.file) this.file.volume = this.level()*.6; },
+  tone(f, dur=.3, type='sine', gain=.1, delay=0, slide=0){
+    if (!this.ctx) return;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = this.ctx.currentTime+delay;
+    o.type = type; o.frequency.setValueAtTime(f,t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t+dur);
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(gain,t+.02); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g).connect(this.out); o.start(t); o.stop(t+dur+.05);
+  },
+  noise(dur, freq, gain, loop=false, type='lowpass'){
+    const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(), t = this.ctx.currentTime;
+    s.buffer = this.noiseBuf; s.loop = loop; f.type = type; f.frequency.value = freq; g.gain.value = gain;
+    if (!loop) g.gain.exponentialRampToValueAtTime(.001, t+dur);
+    s.connect(f).connect(g).connect(this.out); s.start(); if (!loop) s.stop(t+dur);
+    return s;
+  },
+  sample(key, fallback){        // your file if set, otherwise the synth
+    if (!this.ctx) return;
+    if (!AUDIO_FILES[key]) return fallback();
+    const a = new Audio(AUDIO_FILES[key]); a.volume = this.level(); a.play().catch(fallback);
+  },
+  music(){
+    this.nodes.forEach(n => n.stop()); this.nodes = []; clearInterval(this.timer); this.file?.pause(); this.file = null;
+    const src = AUDIO_FILES.bgm[prefs.track];
+    if (src){ this.file = new Audio(src); this.file.loop = true; this.apply(); this.file.play().catch(()=>{}); return; }
+    const drone = (f, type, gain) => { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.value = gain; o.connect(g).connect(this.out); o.start(); this.nodes.push(o); };
+    if (prefs.track === 0){            // Hollow Wind
+      this.nodes.push(this.noise(0, 260, .16, true)); drone(55,'sine',.06);
+    } else if (prefs.track === 1){     // Low Pulse
+      drone(49,'sine',.12); drone(49.6,'sine',.1); drone(73.4,'triangle',.03);
+      this.timer = setInterval(() => { this.tone(46,.25,'sine',.25); this.tone(42,.3,'sine',.18,.3); }, 1600);
+    } else {                           // Broken Music Box
+      drone(65,'sine',.04); const notes = [659,784,740,587,659,494,523,0];
+      let i = 0; this.timer = setInterval(() => { const f = notes[i++%8]; if (f) this.tone(f*(1+(Math.random()-.5)*.012), 1.8,'triangle',.05); }, 700);
+    }
+  },
+  footstep(){ this.sample('footstep', () => this.noise(.09, 500+Math.random()*200, .14)); },
+  scare(){ this.sample('jumpscare', () => { this.noise(.7, 2500, .35); this.tone(880,.9,'sawtooth',.14,0,55); this.tone(932,.9,'sawtooth',.1,0,60); }); },
+  buzz(){ this.tone(170,.14,'square',.05); this.tone(170,.14,'square',.05,.2); },
+  ok(){ [392,523,659].forEach((f,i) => this.tone(f,.5,'sine',.1,i*.1)); },
+  no(){ this.tone(120,.3,'square',.08); },
+  ring(){ this.sample('ring', () => [0,.18,.36].forEach(d => { this.tone(740,.14,'sine',.1,d); this.tone(932,.14,'sine',.08,d+.07); })); },
+  murmur(){ for(let i=0;i<22;i++) this.tone(110+Math.random()*90, .14, 'sawtooth', .025, i*.13); },
+};
+
+/* =====================================================================
+   4. RENDERER, CAMERA, FLASHLIGHT
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = prefs.bright;
+document.body.prepend(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, .1, 200);
+camera.rotation.order = 'YXZ';
+const torch = new THREE.SpotLight('#fff1d6', 40, 22, .5, .55, 1.3);
+torch.position.set(.25,-.2,0); torch.target.position.set(0,0,-1);
+torch.castShadow = true; torch.shadow.mapSize.set(1024,1024); torch.shadow.bias = -.002;
+camera.add(torch, torch.target);
+let torchOn = true;
+
+/* =====================================================================
+   5. PROCEDURAL TEXTURES AND BUILDING HELPERS
+   ===================================================================== */
+function canvasTex(w,h,draw,rx=1,ry=1){
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'),w,h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx,ry); return t;
+}
+const grime = base => (g,w,h) => {
+  g.fillStyle = base; g.fillRect(0,0,w,h);
+  for(let i=0;i<2600;i++){ g.fillStyle = `rgba(${Math.random()<.5?0:255},${Math.random()<.5?0:255},255,${Math.random()*.05})`; g.fillRect(Math.random()*w,Math.random()*h,Math.random()*5,Math.random()*5); }
+  for(let i=0;i<14;i++){ g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(Math.random()*w, 0, 1+Math.random()*5, Math.random()*h); }
+};
+const planks = (g,w,h) => { grime('#4a3a30')(g,w,h); g.strokeStyle = 'rgba(0,0,0,.55)'; for(let x=0;x<w;x+=32){ g.strokeRect(x,0,32,h); g.strokeRect(x,(x*3)%h,32,1); } };
+const tiles = (g,w,h) => { grime('#515a68')(g,w,h); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3; for(let x=0;x<=w;x+=64) for(let y=0;y<=h;y+=64) g.strokeRect(x,y,64,64); };
+const textTex = (lines, { bg='#d9cfb6', fg='#2a2318', w=512, h=256, size=34, font='Georgia' }={}) => canvasTex(w,h,g => {
+  if (bg){ g.fillStyle = bg; g.fillRect(0,0,w,h); }
+  g.fillStyle = fg; g.font = `${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  lines.forEach((l,i) => g.fillText(l, w/2, h/2 + (i-(lines.length-1)/2)*size*1.35, w-20));
+});
+
+let scene, colliders, things, tickers, lights;
+const mat = (color, o={}) => new THREE.MeshStandardMaterial({ color, roughness:.85, ...o });
+function mesh(geo, m, x,y,z, parent=scene){
+  const o = new THREE.Mesh(geo, typeof m === 'string' ? mat(m) : m); o.position.set(x,y,z);
+  o.castShadow = o.receiveShadow = true; parent.add(o); return o;
+}
+const box = (w,h,d,m,x,y,z,p) => mesh(new THREE.BoxGeometry(w,h,d), m, x,y,z, p);
+const cyl = (r,h,m,x,y,z,p,s=14) => mesh(new THREE.CylinderGeometry(r,r,h,s), m, x,y,z, p);
+const solid = (x,z,w,d) => colliders.push({ x0:x-w/2, x1:x+w/2, z0:z-d/2, z1:z+d/2 });
+const sign = (tex,w,h,x,y,z,ry=0,p=scene) => { const o = mesh(new THREE.PlaneGeometry(w,h), mat('#ffffff',{map:tex}), x,y,z,p); o.rotation.y = ry; o.castShadow = false; return o; };
+function lamp(color, intensity, x,y,z, dist=10){ const l = new THREE.PointLight(color,intensity,dist,1.6); l.position.set(x,y,z); scene.add(l); lights.push({ l, base:intensity }); return l; }
+
+const loader = new GLTFLoader();
+// model slot: placeholder now, your .glb later
+function slot(key, x,y,z, build, ry=0){
+  const g = new THREE.Group(); g.position.set(x,y,z); g.rotation.y = ry; scene.add(g); build(g);
+  if (MODELS[key]) loader.load(MODELS[key], m => { g.clear(); m.scene.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; o.material = o.material.clone(); } o.userData.thing = g.userData.thing; }); g.add(m.scene); },
+    undefined, e => console.warn('Model failed, keeping placeholder:', key, e));
+  return g;
+}
+// make an object interactive
+function thing(obj, label, use){
+  const t = { obj, label, use }; obj.traverse(o => o.userData.thing = t); things.push(t); return t;
+}
+function removeThing(t){ t.obj.removeFromParent(); things.splice(things.indexOf(t),1); }
+
+function roomShell(w,d,h,wallColor,floorDraw){
+  const wall = canvasTex(256,256,grime(wallColor), 3,1);
+  const wm = mat('#ffffff',{ map:wall });
+  const floor = mesh(new THREE.PlaneGeometry(w,d), mat('#ffffff',{ map:canvasTex(256,256,floorDraw, w/3, d/3) }), 0,0,0); floor.rotation.x = -Math.PI/2;
+  const ceil = mesh(new THREE.PlaneGeometry(w,d), mat('#1b2030'), 0,h,0); ceil.rotation.x = Math.PI/2;
+  box(w,h,.2,wm,0,h/2,-d/2-.1); box(w,h,.2,wm,0,h/2,d/2+.1); box(.2,h,d,wm,-w/2-.1,h/2,0); box(.2,h,d,wm,w/2+.1,h/2,0);
+  colliders.bounds = { x0:-w/2+.35, x1:w/2-.35, z0:-d/2+.35, z1:d/2-.35 };
+}
+function door(x,z,ry,name){
+  const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = ry; scene.add(g);
+  box(1.3,2.5,.12,'#4b3327',0,1.25,0,g); box(1.5,.12,.16,'#22160f',0,2.56,0,g);
+  mesh(new THREE.SphereGeometry(.07,10,8), mat('#c9a860',{metalness:.7,roughness:.3}), .45,1.15,.1, g);
+  if (name) sign(textTex([name],{w:256,h:96,size:44}), .55,.2, 0,1.9,.07, 0, g);
+  return g;
+}
+function windowPane(x,y,z,ry){
+  const g = new THREE.Group(); g.position.set(x,y,z); g.rotation.y = ry; scene.add(g);
+  const night = canvasTex(256,256,(c,w,h) => { const gr = c.createLinearGradient(0,0,0,h); gr.addColorStop(0,'#14234d'); gr.addColorStop(1,'#3d5a96'); c.fillStyle = gr; c.fillRect(0,0,w,h); c.fillStyle = '#e8eeff'; c.beginPath(); c.arc(180,70,30,0,7); c.fill(); });
+  mesh(new THREE.PlaneGeometry(1.6,1.4), new THREE.MeshBasicMaterial({ map:night }), 0,0,0, g);
+  for(const dx of [-.82,0,.82]) box(.08,1.5,.08,'#0d1020',dx,0,.03,g);
+  for(const dy of [-.72,0,.72]) box(1.7,.08,.08,'#0d1020',0,dy,.03,g);
+}
+function shadowFigure(x,z){
+  return slot('shadow', x,0,z, g => {
+    const m = new THREE.MeshBasicMaterial({ color:'#010103' });
+    mesh(new THREE.CylinderGeometry(.18,.36,1.35,10), m, 0,.68,0, g); mesh(new THREE.SphereGeometry(.22,14,10), m, 0,1.55,0, g);
+    for(const sx of [-.07,.07]) mesh(new THREE.SphereGeometry(.022,6,6), new THREE.MeshBasicMaterial({ color:'#dfe8ff' }), sx,1.58,.2, g);
+  });
+}
+function paper(x,y,z,ry){ const p = box(.34,.012,.26, mat('#e5dcc2',{ emissive:'#2a2618' }), x,y,z); p.rotation.y = ry; return p; }
+
+/* =====================================================================
+   6. STORY DATA
+   ===================================================================== */
+const ITEMS = { key:['🗝️','Room key'], note1:['📄','Torn note A'], note2:['📄','Torn note B'], usb:['💾','USB drive'], card:['💳','Access card'] };
+const VOICES = {
+  voice1:{ title:'Voice note · 0:09', text:'"Maya? It\'s me. Check the drawer. You always forget... our day. Please, just keep moving."' },
+  voice2:{ title:'Voice note · 0:11', text:'"The lights. Draw yourself on them. God, you sound so tired... don\'t lie down."' },
+  voice3:{ title:'Voice note · 0:14', text:'"I\'m not missing, Maya. I\'m looking for YOU. Tell me where you are."' },
+};
+const NOTES = {
+  note1:'...I keep writing things down because\nI lose them.\n\nThe drawer is locked with OUR day.\nWrite it the way I always do:\nDAY first, then MONTH.',
+  note2:'...the fuse panel wants a shape.\n\n"Trace the first letter of who you are.\nStart from the floor."',
+  diary:'Diary, last page.\n\n"Lab 3 again tonight. The old generator room is next door and it smells strange when the power trips. I\'ll finish fast.\n\nAdam says I work too late."',
+};
+function sms(text, me=false, time='23:58'){ S.chat.push({ text, me, time }); if (!me){ S.unread++; Sound.buzz(); } drawBadge(); }
+function addVoice(id){ if (!S.voice.includes(id)){ S.voice.push(id); S.unread++; Sound.buzz(); drawBadge(); } }
+function evidence(title, text){ if (!S.evidence.some(e => e.title === title)) S.evidence.push({ title, text }); }
+function give(id){ if (!S.inv.includes(id)) S.inv.push(id); drawInv(); Sound.ok(); shake(.12); }
+function take(id){ S.inv = S.inv.filter(i => i !== id); drawInv(); }
+const GOALS = () => {
+  const f = S.flags;
+  return [
+    !f.phone ? 'Find your phone.' : !f.drawer ? 'Open the desk drawer. Look around for the code.' : 'Use the key on the door.',
+    !f.power ? 'The power is out. Find the fuse panel and its pattern.' : 'The lab door at the far end is live now.',
+    !f.decoded ? (S.inv.includes('usb') ? 'Use the terminal. The whiteboard hides the password.' : 'Search the lab for something to plug into the terminal.') : !f.timeline ? 'Put the night in order on the corkboard.' : 'Use the access card on the stairwell door.',
+    !f.talked ? 'Someone is waiting on the roof.' : 'Answer the ringing phone.',
+  ][S.chapter];
+};
+const CHAPTERS = ['I · Room 214','II · The Dark Corridor','III · Lab 3','IV · The Roof'];
+
+/* =====================================================================
+   7. LEVELS
+   ===================================================================== */
+let ticks = 0, graffiti = null;
+const LEVELS = [
+/* ---------- CHAPTER 1: DORM ROOM ---------- */
+() => {
+  roomShell(8,7,3.2,'#34405c',planks);
+  lamp('#ffb266', 7, 2.9,1.6,1.4, 7); lamp('#5d7dff', 6, -1.5,2.4,-2.6, 8);
+  windowPane(-1.6,1.8,-3.47,0);
+  slot('bed', -2.9,0,1.2, g => { box(1.8,.45,3,'#2a2230',0,.25,0,g); box(1.7,.2,2.9,'#5a6280',0,.56,0,g); box(1.3,.18,.6,'#c9cde0',0,.74,1.1,g); box(1.72,.06,1.7,'#3b2f52',0,.69,-.5,g); }); solid(-2.9,1.2,1.8,3);
+  const desk = slot('desk', 3.3,0,1.3, g => { box(1.1,.1,2,'#5b3f2c',0,.82,0,g); for(const z of [-.9,.9]) for(const x of [-.45,.45]) box(.1,.8,.1,'#2e2016',x,.4,z,g); cyl(.04,.4,'#222',.1,1.07,.7,g); mesh(new THREE.ConeGeometry(.22,.22,14,1,true), mat('#8a5a2a',{emissive:'#ff9d3d',emissiveIntensity:.8,side:THREE.DoubleSide}), .1,1.34,.7,g).castShadow = false; }); solid(3.3,1.3,1.1,2);
+  const drawer = box(.14,.22,.8,mat('#7a5436'),2.72,.66,1.1);
+  thing(drawer,'Desk drawer (4-digit lock)', () => S.flags.drawer ? say('The drawer is empty now.') : keypad('1403', () => { S.flags.drawer = true; give('key'); addVoice('voice2'); sms('You found it. The lights are out in the hall. Be careful.'); say('Inside: a small brass key.'); progress(); }));
+  if (!S.flags.phone){
+    const ph = box(.2,.04,.36, mat('#0b0e18',{ emissive:'#4d7dff', emissiveIntensity:.9 }), -2.5,.75,.4);
+    const t = thing(ph,'Your phone', () => { S.flags.phone = true; removeThing(t); sms('Maya, are you awake?', false, '23:58'); sms('head hurts. so sleepy', true, '23:20'); S.chat.reverse(); sms('Please answer me.'); addVoice('voice1'); evidence('Message, 23:20','You texted Adam: "head hurts. so sleepy". You do not remember sending it.'); progress(); openPhone('chat'); });
+  }
+  const photo = sign(textTex(['📷  us','met 14 / 03'],{bg:'#e9e4d6',size:42}), .8,.45, -3.98,1.7,-.6, Math.PI/2);
+  thing(photo,'Polaroid', () => { evidence('Polaroid','Maya and Adam. "met 14 / 03" (14 March).'); read('Polaroid','A photo of you and a boy you know is Adam, though his face is blurred.\n\nOn the back:\n"met 14 / 03"'); });
+  if (!S.inv.includes('note1') && !S.flags.drawer){
+    const n = paper(-.3,.02,-.9,.5);
+    const t = thing(n,'Torn note', () => { removeThing(t); give('note1'); evidence('Torn note A', NOTES.note1); read('Torn note A', NOTES.note1); progress(); });
+  }
+  const diary = box(.34,.06,.44,'#6b2433',3.2,.9,.6);
+  thing(diary,'Diary', () => { evidence('Diary', NOTES.diary); read('Diary', NOTES.diary); });
+  const dr = door(2,-3.44,0,'214');
+  thing(dr,'Door', () => { if (!S.inv.includes('key')) return say('Locked. From the outside?'); take('key'); goChapter(1); });
+  return { pos:[0,2.2], yaw:0 };
+},
+/* ---------- CHAPTER 2: CORRIDOR ---------- */
+() => {
+  roomShell(4,26,3.2,'#2b3448',tiles);
+  lamp('#4966c8', 8, 0,2.8,9, 9); lamp('#4966c8', 5, 0,2.8,-2, 9); lamp('#ff5a4a', 3, 0,2.8,-11.5, 8);
+  for(let i=0;i<5;i++){ const z = 8-i*4; door(-1.94,z,Math.PI/2, String(213-i*2)); door(1.94,z-2,-Math.PI/2, String(212-i*2)); windowPane(-1.98,2.2,z-2,Math.PI/2); }
+  if (!S.inv.includes('note2') && !S.flags.power){
+    const n = paper(.9,.02,4.5,-.3);
+    const t = thing(n,'Torn note', () => { removeThing(t); give('note2'); evidence('Torn note B', NOTES.note2); read('Torn note B', NOTES.note2); });
+  }
+  // writing that only shows under the flashlight
+  graffiti = sign(textTex(['M A Y A','start from the floor'],{bg:null,fg:'#ff8a96',size:52}), 1.7,.85, 1.97,1.6,.3, -Math.PI/2);
+  graffiti.material = new THREE.MeshBasicMaterial({ map:graffiti.material.map, transparent:true, opacity:0 });
+  thing(graffiti,'Scratched wall', () => say(graffiti.material.opacity > .3 ? 'Your own name, scratched over and over.' : 'Something is here. You need light (F).'));
+  const fuse = slot('fusebox', -1.85,1.5,-4, g => { box(.16,.8,.6,'#6d747f',0,0,0,g); box(.02,.1,.3, mat('#f0c040',{emissive:'#6a5000'}), .1,.22,0,g); });
+  thing(fuse,'Fuse panel', () => S.flags.power ? say('The panel hums.') : pattern([6,0,4,2,8], () => {
+    S.flags.power = true; lamp('#ffd9a0', 12, 0,2.8,-7, 12); say('The lights come back. Someone is standing at the end of the hall.');
+    scareFigure(0,-9.5); addVoice('voice3'); sms('Draw yourself back. Good. Lab 3. I think you went to Lab 3.'); progress(); }));
+  if (S.flags.power) lamp('#ffd9a0', 12, 0,2.8,-7, 12);
+  const locker = slot('locker', 1.6,0,-7, g => { box(.6,2,1.4,'#3d5566',0,1,0,g); for(const z of [-.35,.35]){ box(.02,1.8,.62,'#4d6a7e',-.31,1,z,g); box(.03,.2,.04,'#111',-.33,1.1,z+.2,g); } }); solid(1.6,-7,.6,1.4);
+  thing(locker,'Lockers', () => { if (!S.flags.locker){ S.flags.locker = true; Sound.scare(); shake(.3); save(); say('BANG. Something knocked back from inside.'); } else say('Silent. You do not want to open it.'); });
+  const lab = door(0,-12.94,0,'LAB 3');
+  thing(lab,'Lab 3 door', () => S.flags.power ? goChapter(2) : say('An electric lock. No power.'));
+  return { pos:[0,11], yaw:0 };
+},
+/* ---------- CHAPTER 3: LAB ---------- */
+() => {
+  roomShell(11,10,3.4,'#2f3f46',tiles);
+  lamp('#9fe8d0', 9, -2,3,0, 11); lamp('#ffb266', 5, 3.8,1.8,-3, 6); lamp('#5d7dff', 6, 4.5,2.5,2.5, 8);
+  windowPane(5.47,1.8,1.5,-Math.PI/2);
+  for(const x of [-2.2,1.2]){ box(2.2,.1,1,'#6b7580',x,.95,1); for(const dx of [-1,1]) box(.1,.95,.9,'#2a3038',x+dx,.47,1); solid(x,1,2.2,1); for(let i=0;i<4;i++) cyl(.07,.25, mat(['#5fd0a0','#d07a5f','#7a8fd0','#d0c45f'][i],{ transparent:true, opacity:.75 }), x-.7+i*.3,1.13,.75); }
+  const board = sign(textTex(['CLOCKS HERE RUN 3 AHEAD.','Take each letter 3 BACK.','','PASSWORD:  Y H Q W'],{bg:'#dfe6e8',fg:'#14324a',w:768,h:384,size:46,font:'monospace'}), 2.8,1.4, -1.6,1.9,-4.97);
+  thing(board,'Whiteboard', () => { evidence('Whiteboard','Password is YHQW. Every letter must move 3 back.'); read('Whiteboard','CLOCKS HERE RUN 3 AHEAD.\nTake each letter 3 BACK.\n\nPASSWORD: Y H Q W'); });
+  if (!S.inv.includes('usb') && !S.flags.decoded){
+    const u = box(.22,.05,.1, mat('#c0c6d0',{ emissive:'#3a70ff', emissiveIntensity:.7 }), 1.5,1.03,1.1);
+    const t = thing(u,'USB drive', () => { removeThing(t); give('usb'); progress(); });
+  }
+  const pc = slot('terminal', 3.9,0,-3.6, g => { box(1.4,.1,.9,'#4a3a2c',0,.85,0,g); for(const x of [-.6,.6]) box(.1,.85,.8,'#241c14',x,.42,0,g); box(.8,.55,.08,'#15181f',0,1.3,-.2,g); box(.72,.47,.02, mat('#000',{ emissive:'#2bd48a', emissiveIntensity:.6 }), 0,1.3,-.15,g); box(.6,.04,.22,'#222831',0,.92,.2,g); }); solid(3.9,-3.6,1.4,.9);
+  thing(pc,'Terminal', () => {
+    const logs = () => read('USB · access and maintenance log','22:40  CARD IN   Lab 3   M. RAHIM\n22:55  MAINS TRIP. Backup generator ON\n22:55  Ventilation: OFFLINE\n23:58  Card out: NONE');
+    if (S.flags.decoded) return logs();
+    if (!S.inv.includes('usb')) return say('NO DRIVE INSERTED.');
+    terminal('VENT', () => { S.flags.decoded = true; take('usb'); evidence('22:40 card log','You badged into Lab 3 at 22:40. There is no card-out.'); evidence('22:55 generator','Mains tripped at 22:55. Generator on, ventilation offline.'); sms('VENT? Maya, was the ventilation off? Put it in order. Please.'); progress(); logs(); });
+  });
+  const cork = box(2,1.3,.08,'#8a6238',-5.45,1.8,-1); cork.rotation.y = Math.PI/2;
+  sign(textTex(['THE NIGHT','in what order?'],{size:48}), .9,.45, -5.39,1.8,-1, Math.PI/2).raycast = () => {};
+  thing(cork,'Corkboard timeline', () => {
+    if (S.flags.timeline) return say('22:40 → 22:55 → 23:20 → 23:58. You never left.');
+    if (!S.flags.decoded) return say('Pieces are missing. The terminal might have them.');
+    timeline(() => { S.flags.timeline = true; give('card'); flash(); scareFigure(2.5,-3); addVoice('voice3'); sms('Roof. Come up. I\'ll hold the door.', false, '??:??'); say('A cabinet clicks open. An access card. That last message does not sound like him.'); progress(); });
+  });
+  const stairs = door(3.5,4.94,Math.PI,'ROOF');
+  thing(stairs,'Stairwell door', () => S.inv.includes('card') ? (take('card'), goChapter(3)) : say('A card reader blinks red.'));
+  return { pos:[-3.5,3.6], yaw:-.5 };
+},
+/* ---------- CHAPTER 4: ROOF ---------- */
+() => {
+  const floor = mesh(new THREE.PlaneGeometry(14,16), mat('#ffffff',{ map:canvasTex(256,256,grime('#3a404c'),4,4) }), 0,0,0); floor.rotation.x = -Math.PI/2;
+  for(const [w,d,x,z] of [[14.4,.3,0,-8],[14.4,.3,0,8],[.3,16,-7,0],[.3,16,7,0]]) box(w,1.3,d,'#566074',x,.65,z);
+  colliders.bounds = { x0:-6.6, x1:6.6, z0:-7.6, z1:7.6 };
+  scene.add(new THREE.HemisphereLight('#7890d0','#10131c',1.1));
+  const moon = new THREE.DirectionalLight('#a8c0ff',1.4); moon.position.set(-6,10,-8); moon.castShadow = true; scene.add(moon);
+  mesh(new THREE.SphereGeometry(3,24,18), new THREE.MeshBasicMaterial({ color:'#e8eeff', fog:false }), -22,26,-60);
+  const pts = []; for(let i=0;i<600;i++){ const a = Math.random()*6.28, r = 50+Math.random()*40; pts.push(Math.cos(a)*r, 6+Math.random()*50, Math.sin(a)*r); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts,3)); scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ size:.35, fog:false })));
+  slot('watertank', -4.5,0,-4.5, g => { cyl(1.4,2.2,'#4a5668',0,1.9,0,g,18); for(const x of [-.9,.9]) for(const z of [-.9,.9]) box(.15,.8,.15,'#222833',x,.4,z,g); }); solid(-4.5,-4.5,2.8,2.8);
+  const echo = shadowFigure(0,-5.5);
+  thing(echo,'The one who waits', () => S.flags.talked ? say('"Stay," it says. "Nothing hurts up here."') : dialogue());
+  const table = box(.7,.7,.7,'#3a2c22',3,.35,-3); solid(3,-3,.7,.7);
+  const ph = box(.24,.06,.4, mat('#111',{ emissive:'#ff5a6a', emissiveIntensity:1 }), 3,.74,-3);
+  const red = lamp('#ff5a6a', 3, 3,1.3,-3, 5);
+  thing(ph,'Ringing phone', () => S.flags.talked ? finalChoice() : say('It rings. The figure watches you. Speak to it first.'));
+  tickers.push(t => { const on = Math.sin(t*5) > 0; ph.material.emissiveIntensity = on ? 1.4 : .2; red.intensity = on ? 4 : .5; if (S.flags.talked && t-ticks > 3){ ticks = t; Sound.ring(); } });
+  return { pos:[0,5.5], yaw:0 };
+}];
+
+/* =====================================================================
+   8. CHAPTER LOADING
+   ===================================================================== */
+let dust, player = { x:0, z:0 }, yaw = 0, pitch = 0, figure = null, figureTime = 0, shakeAmt = 0, hovered = null;
+function build(i){
+  scene?.traverse(o => { if (o !== camera){ o.geometry?.dispose(); o.material?.map?.dispose(); } });
+  scene = new THREE.Scene(); scene.background = new THREE.Color(i === 3 ? '#0a1028' : '#04060c');
+  scene.fog = new THREE.FogExp2(i === 3 ? '#0a1028' : '#060a16', i === 3 ? .025 : .055);
+  colliders = []; things = []; tickers = []; lights = []; graffiti = null; figure = null; hovered = null;
+  scene.add(new THREE.AmbientLight('#3d4f80', 1.6), camera);
+  const start = LEVELS[i]();
+  [player.x, player.z] = start.pos; yaw = start.yaw; pitch = -.08;
+  const p = new Float32Array(900); for(let k=0;k<900;k+=3){ p[k] = (Math.random()-.5)*12; p[k+1] = Math.random()*3.2; p[k+2] = (Math.random()-.5)*(i === 1 ? 26 : 12); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p,3));
+  dust = new THREE.Points(g, new THREE.PointsMaterial({ color:'#aebbe0', size:.012, transparent:true, opacity:.65 })); scene.add(dust);
+}
+function goChapter(n){
+  state = 'busy'; fade(() => {
+    S.chapter = n; build(n); save(); state = 'play'; hud(); shake(.1);
+    if (n === 1) say('The corridor you know by heart is much too long.');
+    if (n === 2) say('Lab 3. Your bag is here. Why is your bag here?');
+    if (n === 3) say('Cold air. For the first time tonight, your head is clear.');
+  });
+}
+function scareFigure(x,z){ figure = shadowFigure(x,z); figureTime = 1.8; Sound.scare(); shake(.35); flash(); }
+function progress(){ save(); hud(); }
+
+/* =====================================================================
+   9. UI: helpers, HUD, modals, puzzles
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const el = (tag, html='', cls='') => Object.assign(document.createElement(tag), { innerHTML:html, className:cls });
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let state = 'intro';            // intro | menu | play | busy | end
+let modalOpen = false;
+function fade(mid){ $('#fade').classList.add('on'); setTimeout(() => { mid(); $('#fade').classList.remove('on'); }, 750); }
+function flash(){ $('#flash').style.opacity = .5; setTimeout(() => $('#flash').style.opacity = 0, 90); }
+function shake(a){ if (prefs.shake) shakeAmt = a; }
+let subTimer;
+function say(text, ms=4500){ $('#sub').textContent = text; clearTimeout(subTimer); subTimer = setTimeout(() => $('#sub').textContent = '', ms); }
+function drawInv(){
+  $('#inv').innerHTML = '';
+  for(let i=0;i<5;i++){
+    const id = S.inv[i], b = el('button', id ? `${ITEMS[id][0]}<small>${ITEMS[id][1]}</small>` : '', 'slot'); b.disabled = !id;
+    if (id) b.onclick = () => NOTES[id] ? read(ITEMS[id][1], NOTES[id]) : say(ITEMS[id][1] + '. Use it on the right object.');
+    $('#inv').append(b);
+  }
+}
+function drawBadge(){ const b = $('#badge'); b.textContent = S.unread; b.classList.toggle('hidden', !S.unread); }
+function hud(){ $('#chapterName').textContent = CHAPTERS[S.chapter]; $('#goal').textContent = GOALS(); drawInv(); drawBadge(); }
+function unlockMouse(){ if (document.pointerLockElement){ selfUnlock = true; document.exitPointerLock(); } }
+function modal(title){
+  unlockMouse(); modalOpen = true; keys.clear(); $('#phone').classList.add('hidden');
+  const p = $('#panel'); p.innerHTML = `<h2>${title}</h2>`; $('#modal').classList.remove('hidden'); return p;
+}
+function closeModal(){ $('#modal').classList.add('hidden'); modalOpen = false; document.activeElement?.blur(); }
+const closer = (p, label='Close') => { const b = el('button', label); b.onclick = closeModal; p.append(b); setTimeout(() => b.focus(), 0); return b; };
+function read(title, text){ const p = modal(title); p.append(el('div', esc(text), 'note')); closer(p); }
+function solved(cb){ Sound.ok(); closeModal(); cb(); }
+
+function keypad(answer, ok){
+  const p = modal('Drawer lock'); let v = '';
+  const out = el('div','····'); out.id = 'code'; const grid = el('div','','keys'); p.append(out, grid);
+  for(const k of ['1','2','3','4','5','6','7','8','9','⌫','0']){
+    const b = el('button', k); grid.append(b);
+    b.onclick = () => { Sound.tone(600,.06); v = k === '⌫' ? v.slice(0,-1) : (v+k).slice(0,4); out.textContent = v.padEnd(4,'·');
+      if (v.length === 4){ if (v === answer) solved(ok); else { Sound.no(); v = ''; setTimeout(() => out.textContent = '····', 350); } } };
+  }
+  p.append(el('p','Someone who loves you chose this number.','dim')); closer(p);
+}
+function pattern(answer, ok){
+  const p = modal('Fuse panel'); let seq = [];
+  const grid = el('div','','dots'); p.append(el('p','Route the current: press the nodes in order.','dim'), grid);
+  const reset = () => { seq = []; grid.querySelectorAll('button').forEach(b => { b.classList.remove('on'); b.textContent = ''; }); };
+  for(let i=0;i<9;i++){
+    const b = el('button'); b.setAttribute('aria-label','node '+(i+1)); b.dataset.n = i; grid.append(b);
+    b.onclick = () => { if (seq.includes(i)) return; seq.push(i); b.classList.add('on'); b.textContent = seq.length; Sound.tone(300+seq.length*60,.12);
+      if (seq.length === answer.length){ if (seq.join() === answer.join()) solved(ok); else { Sound.no(); shake(.08); setTimeout(reset, 400); } } };
+  }
+  const r = el('button','Reset'); r.onclick = reset; p.append(r); closer(p);
+}
+function terminal(answer, ok){
+  const p = modal('LAB-3 // encrypted drive');
+  const i = Object.assign(el('input'), { type:'text', maxLength:8, placeholder:'password' }); i.setAttribute('aria-label','password');
+  const msg = el('p','','dim'), go = el('button','Unlock');
+  go.onclick = () => { if (i.value.trim().toUpperCase() === answer) solved(ok); else { Sound.no(); msg.textContent = 'ACCESS DENIED. The whiteboard gives the rule.'; } };
+  i.onkeydown = e => { if (e.key === 'Enter') go.click(); };
+  p.append(i, go, msg); closer(p); setTimeout(() => i.focus(), 50);
+}
+function timeline(ok){
+  const p = modal('Put the night in order');
+  p.append(el('p','Earliest at the top. Check your phone and the USB log for times.','dim'));
+  let order = [2,0,3,1];
+  const text = ['You badge into Lab 3','The mains trip and the generator starts','You text "head hurts, so sleepy"','Adam\'s first unanswered call'];
+  const list = el('div'); list.style.cssText = 'display:flex;flex-direction:column;gap:6px'; p.append(list);
+  const draw = () => { list.innerHTML = ''; order.forEach((id,pos) => {
+    const row = el('div', `<span>${text[id]}</span>`, 'ev'); row.dataset.id = id;
+    for(const [sym,d] of [['▲',-1],['▼',1]]){ const b = el('button',sym); b.disabled = pos+d < 0 || pos+d > 3; b.onclick = () => { [order[pos],order[pos+d]] = [order[pos+d],order[pos]]; draw(); }; row.append(b); }
+    list.append(row); }); };
+  draw();
+  const msg = el('p','','dim'), go = el('button','Pin it');
+  go.onclick = () => { if (order.join() === '0,1,2,3') solved(ok); else { Sound.no(); msg.textContent = 'The strings snap. Something is out of order.'; } };
+  p.append(go, msg); closer(p);
+}
+const TALK = [
+  { line:'"You came. I\'ve been waiting. Aren\'t you tired, Maya?"', opts:[['"You are not Adam."',1,'"I am the part of him you remember. Isn\'t that enough?"'],['"I am so tired..."',0,'"I know. So sit. Sleep."']] },
+  { line:'"Down there it hurts. Up here there is no headache. Why go back?"', opts:[['"The headache started in the lab. The generator."',1,'The figure flickers. "Don\'t."'],['"Maybe nothing is waiting for me."',0,'"Nothing at all," it says, too quickly.']] },
+  { line:'"If you pick up that phone, this ends. You won\'t see me again."', opts:[['"He is still calling. That is real."',1,'For a moment it has no face at all.'],['"I don\'t know what is real."',0,'"Then stay until you do."']] },
+];
+function dialogue(i=0){
+  const n = TALK[i], p = modal('The one who waits'); p.append(el('p', n.line));
+  for(const [label, score, reply] of n.opts){
+    const b = el('button', label); p.append(b);
+    b.onclick = () => { S.trust += score; const q = modal('The one who waits'); q.append(el('p', reply));
+      const nx = el('button','Continue'); q.append(nx);
+      nx.onclick = () => { if (i < TALK.length-1) dialogue(i+1); else { S.flags.talked = true; closeModal(); progress(); say('The phone is still ringing.'); } }; };
+  }
+}
+function finalChoice(){
+  const p = modal('Incoming call · Adam ❤');
+  const a = el('button','Answer'), b = el('button','Turn it off and stay with the figure');
+  p.append(el('p','Your hand hovers over the screen.'), a, b); closer(p,'Not yet');
+  b.onclick = () => ending('loop');
+  a.onclick = () => {
+    Sound.sample('voice3', () => Sound.murmur());
+    const q = modal('Adam'); q.append(el('p','"Maya! Oh god. I can\'t find you. I\'ve checked your room. Tell me where you are."'));
+    for(const [label,id] of [['"Room 214."','lost'],['"On the roof."','lost'],['"Lab 3, ground floor. The generator. Don\'t breathe in there."','true']]){ const c = el('button',label); c.onclick = () => ending(id); q.append(c); }
+  };
+}
+const ENDINGS = {
+  true:['FOUND','Adam pulls the fire alarm and waits for the crew with breathing gear.\n\nThey find you on the floor of Lab 3, beside the bag you kept seeing. You never left that room. The dorm, the corridor and the roof were your mind, starved of clean air, trying to walk you out.\n\nYou wake to daylight. He is asleep in the chair, your phone in his hand.'],
+  lost:['STILL SEARCHING','"You\'re not here," he says. "Maya, you\'re not here."\n\nThe line breaks up. Somewhere below, a boy runs from door to door calling your name, while you wait in a room that exists only in your head.'],
+  loop:['THE ECHO','The screen goes dark. The headache stops.\n\n"Good," says the figure, in a voice like his.\n\nYou wake in Room 214. Your phone is on the bed. It is 23:58.'],
+};
+function ending(id){
+  closeModal(); state = 'end'; Sound.scare(); flash(); shake(.25);
+  fade(() => {
+    try { localStorage.removeItem(SAVE); } catch {}
+    const [title, text] = ENDINGS[id], p = modal(title);
+    p.append(el('p', esc(text).replace(/\n/g,'<br>')));
+    if (id === 'true') p.append(el('p', S.trust >= 2 ? 'You remember telling the shadow he was still calling. You were right.' : 'Sometimes you still hear it asking if you are tired.', 'dim'));
+    p.append(el('p', `Ending ${['true','lost','loop'].indexOf(id)+1} of 3`, 'dim'));
+    const b = el('button','Return to main menu'); b.onclick = () => { closeModal(); showMenu(); }; p.append(b);
+  });
+}
+
+/* =====================================================================
+   10. PHONE
+   ===================================================================== */
+let tab = 'chat';
+function openPhone(t=tab){
+  if (!S.flags.phone) return say('You do not have your phone yet.');
+  unlockMouse(); closeModal(); tab = t; S.unread = 0; drawBadge(); keys.clear(); $('#phone').classList.remove('hidden');
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  const s = $('#screen'); s.innerHTML = '';
+  if (t === 'chat') S.chat.forEach(m => s.append(el('div', `${esc(m.text)}<small>${m.time}</small>`, 'msg'+(m.me?' me':''))));
+  if (t === 'voice') S.voice.forEach(id => { const b = el('button', '▶ '+VOICES[id].title), c = el('p', '', 'dim'); b.onclick = () => { Sound.init(); Sound.sample(id, () => Sound.murmur()); c.textContent = VOICES[id].text; }; s.append(b, c); });
+  if (t === 'evidence') S.evidence.forEach(e => { const b = el('button', esc(e.title)); b.onclick = () => read(e.title, e.text); s.append(b); });
+  if (!s.children.length) s.append(el('p','Nothing here yet.','dim'));
+  s.scrollTop = t === 'chat' ? s.scrollHeight : 0;
+}
+const closePhone = () => { $('#phone').classList.add('hidden'); document.activeElement?.blur(); };
+const phoneOpen = () => !$('#phone').classList.contains('hidden');
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => openPhone(b.dataset.tab));
+$('#phoneClose').onclick = closePhone;
+$('#phoneBtn').onclick = () => phoneOpen() ? closePhone() : openPhone();
+
+/* =====================================================================
+   11. MENUS
+   ===================================================================== */
+function musicPanel(){
+  const p = modal('Music'); Sound.init();
+  const sel = el('select'); sel.id = 'track'; sel.setAttribute('aria-label','Background track');
+  ['Hollow Wind','Low Pulse','Broken Music Box'].forEach((n,i) => sel.add(new Option(n,i))); sel.value = prefs.track;
+  sel.onchange = () => { prefs.track = +sel.value; savePrefs(); Sound.music(); };
+  const vr = el('label','<span>Volume</span>','row'), vol = Object.assign(el('input'), { type:'range', min:0, max:1, step:.05, value:prefs.volume }); vr.append(vol);
+  vol.oninput = () => { prefs.volume = +vol.value; savePrefs(); Sound.apply(); };
+  const mute = el('button', prefs.muted ? 'Unmute' : 'Mute');
+  mute.onclick = () => { prefs.muted = !prefs.muted; savePrefs(); Sound.apply(); mute.textContent = prefs.muted ? 'Unmute' : 'Mute'; };
+  p.append(sel, vr, mute); closer(p);
+}
+function controlsPanel(){
+  const p = modal('Settings / Controls');
+  p.append(el('p','<b>WASD / Arrows</b> walk · <b>Mouse</b> look (click to capture, or drag)<br><b>E</b> or click: interact · <b>F</b> flashlight · <b>Tab</b> phone<br><b>Esc</b> pause or close'));
+  const r = el('label','<span>Look sensitivity</span>','row'), s = Object.assign(el('input'), { type:'range', min:.3, max:2, step:.1, value:prefs.sens }); r.append(s);
+  s.oninput = () => { prefs.sens = +s.value; savePrefs(); };
+  const br = el('label','<span>Brightness</span>','row'), bs = Object.assign(el('input'), { type:'range', min:1, max:2.8, step:.1, value:prefs.bright }); br.append(bs);
+  bs.oninput = () => { prefs.bright = renderer.toneMappingExposure = +bs.value; savePrefs(); };
+  p.append(br);
+  const sk = el('button', 'Camera shake: ' + (prefs.shake?'on':'off'));
+  sk.onclick = () => { prefs.shake = !prefs.shake; savePrefs(); sk.textContent = 'Camera shake: ' + (prefs.shake?'on':'off'); };
+  p.append(r, sk); closer(p);
+}
+function pauseMenu(){
+  const p = modal('Paused');
+  for(const [label, fn] of [['Continue',closeModal],['Change music / BGM',musicPanel],['Settings / Controls',controlsPanel],['Main menu',() => { closeModal(); save(); showMenu(); }]]){ const b = el('button',label); b.onclick = fn; p.append(b); }
+}
+function showMenu(){
+  unlockMouse(); closePhone(); state = 'menu'; build(1); torchOn = true;
+  $('#intro').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#menu').classList.remove('hidden');
+  $('#resumeBtn').disabled = !load(); $('#sub').textContent = '';
+}
+function begin(data){
+  Sound.init(); state = 'busy';
+  fade(() => {
+    S = data ? { ...fresh(), ...data } : fresh();
+    $('#menu').classList.add('hidden'); $('#hud').classList.remove('hidden');
+    build(S.chapter); state = 'play'; save(); hud();
+    say(data ? 'Where were you? Right. Keep moving.' : 'You wake at your desk. It is dark, and your head is pounding.');
+  });
+}
+$('#playBtn').onclick = () => begin(null);
+$('#resumeBtn').onclick = () => { const d = load(); if (d) begin(d); };
+document.querySelector('[data-open=music]').onclick = musicPanel;
+document.querySelector('[data-open=controls]').onclick = controlsPanel;
+$('#pauseBtn').onclick = pauseMenu;
+function toggleTorch(){ torchOn = !torchOn; Sound.tone(torchOn?900:500,.05,'square',.05); }
+$('#torchBtn').onclick = e => { toggleTorch(); e.currentTarget.blur(); };
+
+/* =====================================================================
+   12. INPUT
+   ===================================================================== */
+const keys = new Set();
+let drag = null, selfUnlock = false;
+const interact = () => { if (hovered) hovered.use(); };
+addEventListener('keydown', e => {
+  if (e.code === 'Tab' && state === 'play'){ e.preventDefault(); if (!modalOpen) phoneOpen() ? closePhone() : openPhone(); return; }
+  if (e.code === 'Escape'){
+    if (state === 'end') return;
+    if (phoneOpen()) closePhone(); else if (modalOpen) closeModal(); else if (state === 'play') pauseMenu();
+    return;
+  }
+  if (state !== 'play' || modalOpen || phoneOpen()) return;
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  if (e.code === 'KeyE' && !e.repeat) interact();
+  else if (e.code === 'KeyF' && !e.repeat) toggleTorch();
+  else keys.add(e.code);
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => { drag = { x:e.clientX, y:e.clientY, moved:0 }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  if (state !== 'play' || modalOpen) return;
+  let dx = 0, dy = 0;
+  if (document.pointerLockElement){ dx = e.movementX; dy = e.movementY; }
+  else if (drag){ dx = e.clientX-drag.x; dy = e.clientY-drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx)+Math.abs(dy); }
+  yaw -= dx*.0024*prefs.sens; pitch = THREE.MathUtils.clamp(pitch - dy*.0024*prefs.sens, -1.25, 1.25);
+});
+cv.addEventListener('pointerup', e => {
+  const click = drag && drag.moved < 6; drag = null;
+  if (!click || state !== 'play' || modalOpen) return;
+  if (phoneOpen()) return closePhone();
+  if (hovered) return interact();
+  if (e.pointerType === 'mouse' && !document.pointerLockElement) cv.requestPointerLock?.()?.catch?.(() => {});
+});
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement) return;
+  if (!selfUnlock && state === 'play' && !modalOpen) pauseMenu();
+  selfUnlock = false;
+});
+addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+/* =====================================================================
+   13. CINEMATIC INTRO
+   ===================================================================== */
+const INTRO = ['Block D. Scheduled for demolition.','11:58 PM.','Your boyfriend has not answered in an hour.','Or is it you who hasn\'t?'];
+let introClock = 0;
+function endIntro(){ if (state === 'intro') fade(showMenu); }
+$('#intro').onclick = () => { Sound.init(); endIntro(); };
+
+/* =====================================================================
+   14. GAME LOOP
+   ===================================================================== */
+function blocked(x,z){
+  const b = colliders.bounds;
+  return x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || colliders.some(c => x > c.x0-.28 && x < c.x1+.28 && z > c.z0-.28 && z < c.z1+.28);
+}
+const ray = new THREE.Raycaster(); ray.far = 2.8;
+const fwd = new THREE.Vector3(), to = new THREE.Vector3();
+const clock = new THREE.Clock();
+let stride = 0;
+build(1);
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+  let bob = 0;
+  if (state === 'intro' || state === 'menu'){
+    introClock += dt;
+    const z = state === 'intro' ? 11 - Math.min(introClock,14)*1.2 : 4 + Math.sin(t*.07)*6;
+    camera.position.set(Math.sin(t*.23)*.5, 1.6, z); camera.rotation.set(-.04, Math.sin(t*.17)*.22, 0);
+    if (state === 'intro'){ $('#introText').textContent = INTRO[Math.min(3, Math.floor(introClock/2.8))]; if (introClock > 12) endIntro(); }
+  } else {
+    if (state === 'play' && !modalOpen && !phoneOpen()){
+      const has = (...c) => c.some(k => keys.has(k));
+      const mx = (has('KeyD','ArrowRight')?1:0) - (has('KeyA','ArrowLeft')?1:0), mz = (has('KeyS','ArrowDown')?1:0) - (has('KeyW','ArrowUp')?1:0);
+      if (mx || mz){
+        const l = Math.hypot(mx,mz), sp = 2.9*dt/l;
+        const dx = (mx*Math.cos(yaw) + mz*Math.sin(yaw))*sp, dz = (-mx*Math.sin(yaw) + mz*Math.cos(yaw))*sp;
+        if (!blocked(player.x+dx, player.z)) player.x += dx;
+        if (!blocked(player.x, player.z+dz)) player.z += dz;
+        const before = Math.floor(stride/Math.PI); stride += dt*7.5; bob = Math.abs(Math.sin(stride))*.045;
+        if (Math.floor(stride/Math.PI) !== before) Sound.footstep();
+      }
+    }
+    camera.position.set(player.x, 1.65+bob, player.z); camera.rotation.set(pitch, yaw, 0);
+  }
+  if (shakeAmt > .002){ camera.position.x += (Math.random()-.5)*shakeAmt*.4; camera.position.y += (Math.random()-.5)*shakeAmt*.4; camera.rotation.z = (Math.random()-.5)*shakeAmt*.15; shakeAmt *= Math.pow(.05, dt); }
+
+  // tension: flicker + red vignette
+  const tense = figureTime > 0 || (state === 'play' && S.chapter === 1 && !S.flags.power && player.z < -4);
+  $('#vignette').classList.toggle('tense', tense);
+  torch.intensity = !torchOn ? 0 : tense && Math.random() < .25 ? 6 : 40;
+  lights.forEach(({l,base},i) => { if (S.chapter !== 3 || state !== 'play') l.intensity = base*(Math.random() < (tense?.2:.008) ? .15 : .93+Math.sin(t*9+i)*.07); });
+
+  if (figure){ figureTime -= dt; figure.lookAt(camera.position.x, 0, camera.position.z); if (figureTime <= 0){ figure.removeFromParent(); figure = null; } }
+  tickers.forEach(f => f(t));
+  const a = dust.geometry.attributes.position;
+  for(let i=0;i<a.count;i++){ let y = a.getY(i) - dt*.04; if (y < 0) y = 3.2; a.setY(i,y); a.setX(i, a.getX(i) + Math.sin(t*.5+i)*dt*.02); }
+  a.needsUpdate = true;
+
+  camera.updateMatrixWorld();
+  if (graffiti){          // fades in only when the flashlight is pointed at it
+    camera.getWorldDirection(fwd); graffiti.getWorldPosition(to).sub(camera.position);
+    const d = to.length(), lit = torchOn && d < 7 && fwd.dot(to.normalize()) > .86;
+    graffiti.material.opacity = THREE.MathUtils.damp(graffiti.material.opacity, lit ? 1 : 0, 4, dt);
+  }
+
+  // hover detection from the centre of the screen, with glow
+  let found = null;
+  if (state === 'play' && !modalOpen){
+    ray.setFromCamera({x:0,y:0}, camera);
+    const hit = ray.intersectObjects(scene.children, true).find(h => h.object.isMesh);
+    found = hit?.object.userData.thing || null;
+  }
+  if (found !== hovered){
+    hovered?.obj.traverse(o => { if (o.userData.glow){ o.material = o.userData.glow; delete o.userData.glow; } });
+    hovered = found;
+    hovered?.obj.traverse(o => { if (o.isMesh && o.material.emissive){ o.userData.glow = o.material; o.material = o.material.clone(); o.material.emissive.set('#8a6a30'); o.material.emissiveIntensity = .7; o.material.emissiveMap = null; } });
+  }
+  $('#cross').classList.toggle('hot', !!hovered);
+  $('#prompt').classList.toggle('hidden', !hovered);
+  if (hovered) $('#prompt').textContent = `E · ${hovered.label}`;
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+JADIKAN .EXE (Windows)
+1. Pasang Node.js LTS (https://nodejs.org)
+2. Unzip folder ini, double-click BINA-EXE.bat (perlu internet)
+3. Hasil: dist\EchoesOfTheDorm.exe   (F11 = skrin penuh)
+
+BUNYI:  letak fail dalam folder audio, isi AUDIO_FILES dalam index.html
+MODEL:  letak .glb dalam folder models, isi MODELS dalam index.html
+Bina semula .exe selepas setiap perubahan.

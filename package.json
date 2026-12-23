@@ -1,0 +1,20 @@
+{
+  "name": "echoes-of-the-dorm",
+  "productName": "Echoes of the Dorm",
+  "version": "1.0.0",
+  "description": "Echoes of the Dorm",
+  "author": "Hafiz",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable"
+  },
+  "dependencies": { "three": "0.160.0" },
+  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.0.0" },
+  "build": {
+    "appId": "my.echoesdorm.game",
+    "files": ["index.html", "main.js", "models/**", "audio/**", { "from": "node_modules/three/examples/jsm", "to": "node_modules/three/examples/jsm" }],
+    "win": { "target": "portable" },
+    "portable": { "artifactName": "EchoesOfTheDorm.exe" }
+  }
+}
